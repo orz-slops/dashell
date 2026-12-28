@@ -112,3 +112,7 @@ pnpm test:e2e
 ```
 
 已有 Chromium 时可将 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 设为其可执行文件路径，跳过 Playwright 浏览器下载。浏览器测试使用独立临时清单和 18981 端口，覆盖桌面和手机视口。Node 逻辑测试也可以直接运行 `node --test tests/*.test.js`。
+
+## 许可
+
+Dashell 的原创代码和资源通过 [CC0 1.0 Universal](LICENSE) 贡献给公共领域。第三方依赖、字体和图标仍适用各自的许可。
