@@ -84,6 +84,22 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             tag="$GITHUB_REF_NAME"
           fi
-          nix develop path:./.nix -c ko build --bare --tags="$tag,sha-${GITHUB_SHA:0:12}" \
-            --image-label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --image-label "org.opencontainers.image.revision=$GITHUB_SHA" .
+          sha_tag="sha-${GITHUB_SHA:0:12}"
+          publish_image() {
+            nix develop path:./.nix -c ko build --bare --tags="$tag,$sha_tag" \
+              --image-label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --image-label "org.opencontainers.image.revision=$GITHUB_SHA" .
+          }
+          # GHCR can interrupt the manifest upload after accepting the layers.
+          if ! publish_image; then
+            echo "::warning::Image publication failed. Retrying once in 10 seconds."
+            sleep 10
+            publish_image
+          fi
+
+          docker buildx imagetools inspect --raw "$KO_DOCKER_REPO:$tag" > "$RUNNER_TEMP/release.json"
+          docker buildx imagetools inspect --raw "$KO_DOCKER_REPO:$sha_tag" > "$RUNNER_TEMP/commit.json"
+          cmp "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/commit.json"
+          for platform in linux/amd64 linux/arm64; do
+            docker pull --platform "$platform" "$KO_DOCKER_REPO:$sha_tag"
+          done

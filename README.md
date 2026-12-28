@@ -53,7 +53,7 @@ ko build --local --base-import-paths --platform=linux/amd64 --tags=latest .
 | 推送到 `main` | `latest` 和 `sha-<提交前 12 位>` |
 | 推送版本标签，如 `v1.2.3` | `v1.2.3` 和 `sha-<提交前 12 位>` |
 
-发布任务使用 GitHub 自动提供的凭据，并单独申请 `packages: write`。仓库或组织需允许 Actions 写入对应的 GHCR 包。私有镜像需要先登录 GHCR 才能拉取。
+发布任务使用 GitHub 自动提供的凭据，并单独申请 `packages: write`。仓库或组织需允许 Actions 写入对应的 GHCR 包。推送镜像失败时会在 10 秒后重试一次。推送完成后，任务会比对两个标签的镜像清单，并分别拉取 AMD64 和 ARM64 镜像。私有镜像需要先登录 GHCR 才能拉取。
 
 ## 开发
 
