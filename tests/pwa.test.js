@@ -76,7 +76,10 @@ test("offline shell precaches built assets, never intercepts API or LAN traffic,
     events.fetch({ request: { method, url: new URL(path, origin) }, respondWith: (p) => { result = p; } });
     return result;
   }
-  for (const path of ["/", "/night.png", "/services.svg", "/manifest.webmanifest", "/assets/test.js"]) {
+  for (const path of [
+    "/", "/scenes/night-light.webp", "/scenes/night-dark-mobile.webp",
+    "/services.svg", "/manifest.webmanifest", "/assets/test.js",
+  ]) {
     assert.equal(await route(path), path);
   }
   assert.equal(await route("/?app"), "/");

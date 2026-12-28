@@ -25,25 +25,35 @@ test.beforeEach(async ({ page, request }) => {
   await browse(page);
 });
 
-test("the panorama overlaps the first boards and frosted controls have opaque fallbacks", async ({ page }) => {
-  const scene = await page.locator(".panorama").boundingBox();
-  const first = page.locator(".board").first();
-  const title = await first.locator(".board-title").boundingBox();
-  const panel = await first.boundingBox();
-  expect(scene.y + scene.height).toBeGreaterThan(title.y + title.height);
-  expect(scene.y + scene.height).toBeLessThan(panel.y + panel.height);
-  await expect(page.locator(".panorama")).toHaveCSS("mask-image", "none");
+async function expectScene(page, name, scheme) {
+  const image = page.locator(".scenery");
+  const suffix = page.viewportSize().width <= 680 ? "-mobile" : "";
+  const url = new URL(`/scenes/${name}-${scheme}${suffix}.webp`, page.url());
+  await expect(image).toHaveJSProperty("currentSrc", url.href);
+  await image.evaluate((img) => img.decode());
+}
 
+test("the panorama fades at the search field and frosted controls have opaque fallbacks", async ({ page }) => {
+  const panorama = page.locator(".panorama");
   const field = page.locator(".search > div");
+  const scene = await panorama.boundingBox();
+  const input = await field.boundingBox();
+  const panel = await page.locator(".board").first().boundingBox();
+  expect(scene.y + scene.height).toBeCloseTo(input.y + input.height, 1);
+  expect(scene.y + scene.height).toBeLessThan(panel.y);
+  await expect(panorama).toHaveCSS("mask-image", /linear-gradient/);
+
   const search = page.getByRole("searchbox");
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
     await expect(page.locator("html")).toHaveCSS("color-scheme", colorScheme);
+    await expectScene(page, "night", colorScheme);
     await expect(dock(page)).toHaveCSS("backdrop-filter", /blur\(/);
     await expect(field).toHaveCSS("backdrop-filter", /blur\(/);
-    await expect(field).toHaveCSS("background-color", /^rgba\(0, 0, 0, 0\./);
+    const light = colorScheme === "light";
+    await expect(field).toHaveCSS("background-color", light ? /^rgba\(255, 255, 255, 0\./ : /^rgba\(0, 0, 0, 0\./);
     await search.fill("jelly");
-    await expect(search).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(search).toHaveCSS("color", light ? "rgb(51, 53, 74)" : "rgb(255, 255, 255)");
     await expect(field).toHaveCSS("outline-style", "solid");
     await expect(dock(page)).toHaveCount(0);
     await button(page, "Clear").click();
@@ -66,11 +76,16 @@ test("panorama, compact groups, search shortcuts and favorite links", async ({ p
   const cards = page.getByRole("article");
   await expect(cards).toHaveCount(13);
   await expect(page.locator(".board")).toHaveCount(4);
-  await expect(page.locator(".scenery")).toHaveJSProperty("complete", true);
+  await expectScene(page, "night", "light");
   const viewport = page.viewportSize();
-  expect((await page.locator(".scenery").boundingBox()).width).toBe(viewport.width);
+  const scene = await page.locator(".scenery").boundingBox();
+  expect(scene.x).toBeLessThanOrEqual(0);
+  expect(scene.x + scene.width).toBeGreaterThanOrEqual(viewport.width);
   const clock = await page.locator(".clock").boundingBox();
-  expect(Math.abs(clock.x + clock.width / 2 - viewport.width / 2)).toBeLessThan(1);
+  const field = await page.locator(".search").boundingBox();
+  expect(clock.x + clock.width / 2).toBeCloseTo(field.x + field.width / 2, 1);
+  if (isMobile) expect(clock.x + clock.width / 2).toBeCloseTo(viewport.width / 2, 1);
+  else expect(field.x + field.width).toBeLessThan(viewport.width * 0.6);
   await expect(dock(page).getByRole("link")).toHaveCount(3);
   const jelly = dock(page).getByRole("link", { name: "Jellyfin" });
   await expect(jelly).toHaveAttribute("href", "http://jellyfin.home.arpa:8096");
@@ -249,6 +264,7 @@ test("the orz theme menu follows the OS, previews and remembers a manual pick", 
   if (!isMobile) {
     await page.getByRole("treeitem", { name: "绯红神社" }).hover();
     await expect(root).toHaveAttribute("data-theme", "torii");
+    await expectScene(page, "tide", "light");
     await page.keyboard.press("Escape");
     await expect(root).toHaveAttribute("data-theme", "neon");
     await page.getByRole("button", { name: /切换主题/ }).click();
@@ -259,7 +275,7 @@ test("the orz theme menu follows the OS, previews and remembers a manual pick", 
   await page.reload();
   await expect(page.getByRole("button", { name: /切换主题，当前为极光冰川/ })).toBeVisible();
   await expect(root).toHaveCSS("color-scheme", "dark");
-  await expect(page.locator(".scenery")).toHaveAttribute("src", "/summit.png");
+  await expectScene(page, "summit", "dark");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(6, 25, 31)");
   await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCSS("background-color", "rgb(73, 255, 219)");
   const bar = await root.evaluate((el) => getComputedStyle(el).getPropertyValue("--orz-sidebar").trim());
@@ -268,6 +284,8 @@ test("the orz theme menu follows the OS, previews and remembers a manual pick", 
   await page.getByRole("button", { name: "Mode options" }).click();
   await page.getByText("Use AMOLED", { exact: true }).click();
   await expect(page.locator("body")).toHaveCSS("background-image", "none");
+  await expect(page.locator("body")).toHaveCSS("background-color", /^(rgb\(0, 0, 0\)|oklch\(0 0 0\))$/);
+  await expectScene(page, "summit", "dark");
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#000000");
 });
 
@@ -294,8 +312,9 @@ test("offline closes pending changes, restores the snapshot and remembers themes
   await page.getByRole("treeitem", { name: "土星风暴" }).click();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "titan");
-  await expect(page.locator(".scenery")).toHaveAttribute("src", "/orbit.png");
-  await expect(page.locator(".scenery")).toHaveJSProperty("naturalWidth", 840);
+  await expectScene(page, "orbit", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expectScene(page, "orbit", "dark");
   await page.evaluate((service) => {
     localStorage.setItem("dashell:catalog", JSON.stringify({ items: [{ ...service, category: "旧分类" }], version: "old" }));
   }, sample.items[0]);

@@ -17,8 +17,12 @@ test("all 16 themes have local artwork, two distinct palettes and an AMOLED mode
   assert.equal(new Set(themes.map((theme) => theme.id)).size, themes.length);
   const palettes = new Set();
   for (const theme of themes) {
-    await access(new URL("../web/public" + theme.artwork.src, import.meta.url));
+    assert.notEqual(theme.artwork.light.src, theme.artwork.dark.src);
+    assert.notEqual(theme.artwork.light.mobile, theme.artwork.dark.mobile);
     for (const scheme of ["light", "dark"]) {
+      const { src, mobile } = theme.artwork[scheme];
+      assert.notEqual(src, mobile);
+      for (const path of [src, mobile]) await access(new URL("../web/public" + path, import.meta.url));
       const { tokens } = resolvePalette(theme, scheme);
       for (const key of TOKEN_NAMES) assert.ok(tokens[key], theme.id + " " + key);
       palettes.add(tokens.background + tokens.primary);

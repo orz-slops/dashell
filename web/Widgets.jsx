@@ -137,9 +137,8 @@ function Clock() {
 
 export function Hero({ query, change, disabled }) {
   const input = useRef(null);
-  const { theme } = useTheme();
-  const { src, hue } = theme.artwork;
-  const night = theme.dark.tokens;
+  const { theme, colorScheme } = useTheme();
+  const { src, mobile, filter } = theme.artwork[colorScheme];
   useEffect(() => {
     function focus(e) {
       if (disabled || e.defaultPrevented || e.isComposing || document.querySelector('[role="dialog"], [role="tree"]')) return;
@@ -159,11 +158,11 @@ export function Hero({ query, change, disabled }) {
     return () => window.removeEventListener("keydown", focus);
   }, [change, disabled]);
   return (
-    <section className="hero wrap" aria-label="本地时间与服务搜索"
-      style={{ "--sky": night.background, "--digits": night.foreground, "--neon": night.primary }}>
-      <div className="panorama">
-        <img className="scenery" src={src} alt="" fetchPriority="high" style={{ filter: "hue-rotate(" + hue + "deg)" }} />
-      </div>
+    <section className="hero wrap" aria-label="本地时间与服务搜索">
+      <picture className="panorama" data-scene={theme.artwork.scene}>
+        <source media="(max-width: 680px)" srcSet={mobile} />
+        <img className="scenery" src={src} alt="" fetchPriority="high" style={{ filter }} />
+      </picture>
       <Clock />
       <div role="search" className="search">
         <SearchInput disabled={disabled} ref={input} value={query} placeholder="搜索服务或地址…" aria-label="搜索服务或地址"

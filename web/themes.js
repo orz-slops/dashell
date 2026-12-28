@@ -1,35 +1,41 @@
 import { composeTheme, defaultTheme, markerOf, selectionOf } from "@orz/themes";
 
-// The artwork is always backlit. Its sky and the clock use the night colours
-// even on a light page, so the digits stay legible against the illustration.
-function theme(id, label, scene, hue, night, neon, day, ink) {
+function theme(id, label, scene, [lightHue, darkHue, saturation = 1], night, neon, day, ink) {
+  function artwork(scheme, hue) {
+    const path = "/scenes/" + scene + "-" + scheme;
+    return {
+      src: path + ".webp",
+      mobile: path + "-mobile.webp",
+      filter: `hue-rotate(${hue}deg) saturate(${saturation})`,
+    };
+  }
   return {
     ...composeTheme({
       id, label,
       dark: palette(night, neon, true),
       light: palette(day, ink, false),
     }, [defaultTheme]),
-    artwork: { src: "/" + scene + ".png", hue },
+    artwork: { scene, light: artwork("light", lightHue), dark: artwork("dark", darkHue) },
   };
 }
 
 export const themes = [
-  theme("neon", "霓虹夜城", "night", 0, "#0b0c14", "#c0ff39", "#f2f1ff", "#5d32cf"),
-  theme("titan", "土星风暴", "orbit", 0, "#100d23", "#ffb357", "#fff3e5", "#a44005"),
-  theme("glacier", "极光冰川", "summit", 0, "#06191f", "#49ffdb", "#e1faf7", "#006b64"),
-  theme("torii", "绯红神社", "tide", 0, "#200c16", "#ff697c", "#fff0ee", "#b51337"),
-  theme("arcade", "蓝电街机", "night", -66, "#080e2c", "#52dfff", "#e8f3ff", "#005dc9"),
-  theme("nova", "超新星", "orbit", 62, "#200c2b", "#ff8de8", "#ffeefa", "#ab1576"),
-  theme("wildfire", "烈焰山脊", "summit", 196, "#200f0a", "#ff9051", "#fff1dc", "#aa3600"),
-  theme("sakura", "樱吹雪", "tide", -40, "#271422", "#ffbad3", "#fff3f8", "#a22d64"),
-  theme("toxic", "酸雨禁区", "night", 154, "#0b1b10", "#8aff62", "#ecfbdc", "#357400"),
-  theme("quasar", "深空脉冲", "orbit", -52, "#060f24", "#8bacff", "#eef1ff", "#314bd1"),
-  theme("amethyst", "紫晶之巅", "summit", 93, "#180f29", "#c9a0ff", "#f8efff", "#7628bb"),
-  theme("lagoon", "碧海潮生", "tide", 176, "#051c25", "#62eaff", "#e4faff", "#006887"),
-  theme("gold", "黑金帝国", "night", 61, "#19150c", "#ffda53", "#fff8cf", "#845500"),
-  theme("plasma", "等离子海", "orbit", 155, "#041d19", "#4cffa3", "#e5fff1", "#006b47"),
-  theme("frost", "月白雪岭", "summit", 38, "#111a26", "#d6edff", "#edf5fa", "#3e5677"),
-  theme("eclipse", "日蚀余烬", "tide", 31, "#211310", "#ffaf86", "#fcefe4", "#943e28"),
+  theme("neon", "霓虹夜城", "night", [0, 0], "#0b0c14", "#c0ff39", "#f2f1ff", "#5d32cf"),
+  theme("titan", "土星风暴", "orbit", [0, 0], "#100d23", "#ffb357", "#fff3e5", "#a44005"),
+  theme("glacier", "极光冰川", "summit", [0, 0], "#06191f", "#49ffdb", "#e1faf7", "#006b64"),
+  theme("torii", "绯红神社", "tide", [0, 0], "#200c16", "#ff697c", "#fff0ee", "#b51337"),
+  theme("arcade", "蓝电街机", "night", [-26, -57], "#080e2c", "#52dfff", "#e8f3ff", "#005dc9"),
+  theme("nova", "超新星", "orbit", [-57, -63, 0.92], "#200c2b", "#ff8de8", "#ffeefa", "#ab1576"),
+  theme("wildfire", "烈焰山脊", "summit", [175, 179, 0.94], "#200f0a", "#ff9051", "#fff1dc", "#aa3600"),
+  theme("sakura", "樱吹雪", "tide", [-29, -19, 0.91], "#271422", "#ffbad3", "#fff3f8", "#a22d64"),
+  theme("toxic", "酸雨禁区", "night", [-109, -140, 0.76], "#0b1b10", "#8aff62", "#ecfbdc", "#357400"),
+  theme("quasar", "深空脉冲", "orbit", [-159, -149, 0.92], "#060f24", "#8bacff", "#eef1ff", "#314bd1"),
+  theme("amethyst", "紫晶之巅", "summit", [77, 82, 0.93], "#180f29", "#c9a0ff", "#f8efff", "#7628bb"),
+  theme("lagoon", "碧海潮生", "tide", [178, 174, 0.9], "#051c25", "#62eaff", "#e4faff", "#006887"),
+  theme("gold", "黑金帝国", "night", [166, 134, 0.79], "#19150c", "#ffda53", "#fff8cf", "#845500"),
+  theme("plasma", "等离子海", "orbit", [119, 118, 0.88], "#041d19", "#4cffa3", "#e5fff1", "#006b47"),
+  theme("frost", "月白雪岭", "summit", [29, 32, 0.43], "#111a26", "#d6edff", "#edf5fa", "#3e5677"),
+  theme("eclipse", "日蚀余烬", "tide", [25, 30, 0.9], "#211310", "#ffaf86", "#fcefe4", "#943e28"),
 ];
 
 export const themeOptions = { storageKey: "dashell:theme", themes, persistCustomThemes: false };
