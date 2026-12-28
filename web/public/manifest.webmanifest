@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Dashell · Homelab",
+  "short_name": "Dashell",
+  "lang": "zh-CN",
+  "description": "搜索和打开家庭内网服务",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0c10",
+  "theme_color": "#0b0c10",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

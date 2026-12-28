@@ -1,0 +1,14 @@
+[
+  {"id":"pve","name":"Proxmox VE","url":"https://pve.home.arpa:8006","description":"虚拟化管理","category":"基础设施","icon":"proxmox"},
+  {"id":"jellyfin","name":"Jellyfin","url":"http://jellyfin.home.arpa:8096","description":"家庭影音库","category":"影音娱乐","icon":"jellyfin"},
+  {"id":"ha","name":"Home Assistant","url":"http://ha.home.arpa:8123","description":"智能家居控制","category":"基础设施","icon":"home"},
+  {"id":"immich","name":"Immich","url":"http://immich.home.arpa:2283","description":"照片与视频备份","category":"存储备份","icon":"immich"},
+  {"id":"portainer","name":"Portainer","url":"https://portainer.home.arpa:9443","description":"容器管理","category":"基础设施","icon":"portainer"},
+  {"id":"grafana","name":"Grafana","url":"http://grafana.home.arpa:3000","description":"监控仪表盘","category":"基础设施","icon":"grafana"},
+  {"id":"nextcloud","name":"Nextcloud","url":"https://cloud.home.arpa","description":"私人云盘","category":"存储备份","icon":"nextcloud"},
+  {"id":"gitea","name":"Gitea","url":"http://git.home.arpa:3000","description":"代码托管","category":"开发工具","icon":"gitea"},
+  {"id":"adguard","name":"AdGuard Home","url":"http://dns.home.arpa","description":"DNS 与广告过滤","category":"基础设施","icon":"adguard"},
+  {"id":"qb","name":"qBittorrent","url":"http://qb.home.arpa:8080","description":"下载管理","category":"影音娱乐","icon":"qb"},
+  {"id":"code","name":"Code Server","url":"https://code.home.arpa","description":"在线开发环境","category":"开发工具","icon":"code"},
+  {"id":"truenas","name":"TrueNAS","url":"https://nas.home.arpa","description":"网络存储","category":"存储备份","icon":"truenas"}
+]
