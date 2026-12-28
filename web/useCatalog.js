@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { editServices, load, requestCatalog, store } from "./catalog.js";
+import { load, normalizeCatalog, requestCatalog, store } from "./catalog.js";
+
+function cachedCatalog() {
+  try {
+    return normalizeCatalog(load("catalog", []));
+  } catch {
+    return { items: [], categories: [] };
+  }
+}
 
 export function useCatalog() {
-  const [catalog, setCatalog] = useState(() => load("catalog", { items: [] }));
+  const [catalog, setCatalog] = useState(cachedCatalog);
   const [status, setStatus] = useState("loading");
   const serial = useRef(0);
   const writing = useRef(false);
 
-  function accept(snapshot) {
+  function accept(snapshot, online = true) {
     setCatalog(snapshot);
     store("catalog", snapshot);
-    setStatus("online");
+    if (online) setStatus("online");
   }
 
   const refresh = useCallback(async () => {
@@ -25,34 +33,45 @@ export function useCatalog() {
   }, []);
 
   useEffect(() => {
+    function offline() {
+      serial.current++;
+      setStatus("offline");
+    }
     refresh();
     const timer = setInterval(refresh, 60000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("online", refresh);
-    window.addEventListener("offline", refresh);
+    window.addEventListener("offline", offline);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("online", refresh);
-      window.removeEventListener("offline", refresh);
+      window.removeEventListener("offline", offline);
     };
   }, [refresh]);
 
-  async function save(snapshot, item, action) {
+  async function save(snapshot, next) {
+    if (writing.current || status !== "online" || catalog.readOnly) throw new Error("当前无法编辑。");
     writing.current = true;
-    serial.current++;
+    const id = ++serial.current;
+    let reload = false;
     try {
-      const items = editServices(snapshot.items, item, action);
-      accept(await requestCatalog(snapshot, items));
+      const saved = await requestCatalog(snapshot, next);
+      // A late PUT can confirm the write after an offline event.
+      accept(saved, id === serial.current);
     } catch (error) {
-      writing.current = false;
-      refresh();
+      if (error.cause === 405) {
+        accept({ ...catalog, readOnly: true }, id === serial.current);
+      } else {
+        reload = true;
+      }
       if (error instanceof TypeError || error.name === "TimeoutError") {
         throw new Error("无法确认保存结果，请恢复连接后刷新清单。");
       }
       throw error;
     } finally {
       writing.current = false;
+      if (id === serial.current ? reload : navigator.onLine) refresh();
     }
   }
 

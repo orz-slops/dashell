@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { editServices, icons, load, normalizeURL, requestCatalog, store, visibleServices } from "../web/catalog.js";
+import { editService, icons, load, normalizeCatalog, normalizeURL, removeService, requestCatalog, store, visibleCategories } from "../web/catalog.js";
 
 const data = readFileSync(new URL("../services.json", import.meta.url));
-const examples = JSON.parse(data);
+const catalog = JSON.parse(data);
+const examples = catalog.items;
 const sprite = readFileSync(new URL("../web/public/services.svg", import.meta.url), "utf8");
 
 test("sample links have unique identifiers, local artwork, and safe addresses", () => {
@@ -17,14 +18,14 @@ test("sample links have unique identifiers, local artwork, and safe addresses", 
   }
 });
 
-test("search combines category, favorites, names, descriptions, and addresses", () => {
-  const match = (category, q) => visibleServices(examples, category, ["pve", "ha"], q).map((s) => s.id);
-  assert.deepEqual(match("all", "  JEll  影音 "), ["jellyfin"]);
-  assert.deepEqual(match("starred", "home.arpa"), ["pve", "ha"]);
-  assert.deepEqual(match("group:存储备份", "2283"), ["immich"]);
-  assert.deepEqual(match("group:开发工具", "jellyfin"), []);
-  assert.deepEqual(match("all", "虚拟化"), ["pve"]);
-  assert.deepEqual(match("group:all", ""), []);
+test("search matches each membership using its category, name, description and URL", () => {
+  const match = (q) => visibleCategories(catalog, q).map(({ name, services }) => [name, ...services.map((s) => s.id)]);
+  assert.deepEqual(match("  JEll  影音 "), [["影音娱乐", "jellyfin"]]);
+  assert.deepEqual(match("2283"), [["影音娱乐", "immich"], ["存储备份", "immich"]]);
+  assert.deepEqual(match("存储备份 2283"), [["存储备份", "immich"]]);
+  assert.deepEqual(match("开发工具 jellyfin"), []);
+  assert.deepEqual(match("虚拟化"), [["基础设施", "pve"]]);
+  assert.equal(match("").length, 4);
 });
 
 test("editor accepts LAN URLs, including IPv6, and disallows unsafe schemes", () => {
@@ -36,13 +37,30 @@ test("editor accepts LAN URLs, including IPv6, and disallows unsafe schemes", ()
   }
 });
 
-test("edits leave the original snapshot intact and allow deleting the last entry", () => {
+test("shared details, membership changes and deletion preserve unrelated orders and the snapshot", () => {
   const item = examples[0];
-  const after = editServices([], item, "add");
-  const changed = editServices(after, { ...item, name: "New" }, "edit");
-  assert.equal(after[0].name, item.name);
-  assert.equal(changed[0].name, "New");
-  assert.deepEqual(editServices(changed, item, "delete"), []);
+  const empty = { items: [], categories: [] };
+  const one = editService(empty, item, ["A", "B", "A"]);
+  const two = editService(one, examples[1], ["B", "A"]);
+  const changed = editService(two, { ...item, name: "New" }, ["B", "C"]);
+  assert.deepEqual(changed.categories, [
+    { name: "A", ids: ["jellyfin"] }, { name: "B", ids: ["pve", "jellyfin"] }, { name: "C", ids: ["pve"] },
+  ]);
+  assert.equal(two.items[0].name, item.name);
+  assert.deepEqual(two.categories[0].ids, ["pve", "jellyfin"]);
+  assert.equal(changed.items[0].name, "New");
+  assert.deepEqual(editService(changed, item, ["A", "B"]).categories[0].ids, ["jellyfin", "pve"]);
+  assert.throws(() => editService(changed, item, []), /至少/);
+  assert.deepEqual(removeService(one, item.id), { items: [], categories: [{ name: "A", ids: [] }, { name: "B", ids: [] }] });
+});
+
+test("malformed snapshots cannot yield missing or duplicated rows", () => {
+  const items = examples.slice(0, 1);
+  for (const ids of [[], ["missing"], ["pve", "pve"], null]) {
+    assert.throws(() => normalizeCatalog({ items, categories: [{ name: "A", ids }] }));
+  }
+  assert.throws(() => normalizeCatalog({ items, categories: null }));
+  assert.throws(() => normalizeCatalog({ items: [{ ...items[0], url: "javascript:void(0)" }], categories: catalog.categories }));
 });
 
 test("missing browser storage is non-fatal", () => {
@@ -60,12 +78,23 @@ test("saves carry the snapshot version and report concurrent edits", async (t) =
   });
   const snapshot = await requestCatalog();
   assert.deepEqual(snapshot.items, examples);
-  const saved = await requestCatalog(snapshot, []);
+  const saved = await requestCatalog(snapshot, snapshot);
   assert.equal(calls[1][0], "/api/services");
   assert.equal(calls[1][1].headers["If-Match"], '"v1"');
-  assert.equal(calls[1][1].body, "[]");
+  assert.deepEqual(JSON.parse(calls[1][1].body), catalog);
   assert.equal(calls[1][1].method, "PUT");
   assert.equal(saved.readOnly, true);
   assert.equal(saved.version, '"v2"');
-  await assert.rejects(requestCatalog(snapshot, []), /其他设备/);
+  await assert.rejects(requestCatalog(snapshot, snapshot), /其他设备/);
+});
+
+test("legacy lists and offline snapshots keep first-seen categories and original service order", () => {
+  const items = ["z", "a", "b"].map((id) => ({ id, name: id, url: "https://" + id, icon: "link", category: id === "a" ? "A" : "B" }));
+  const normalized = normalizeCatalog(items);
+  assert.deepEqual(normalized.categories, [{ name: "B", ids: ["z", "b"] }, { name: "A", ids: ["a"] }]);
+  assert.deepEqual(normalized.items.map((s) => s.id), ["z", "a", "b"]);
+  assert.ok(normalized.items.every((s) => !("category" in s)));
+  assert.deepEqual(normalizeCatalog({ items, version: "v1", readOnly: true }), { ...normalized, version: "v1", readOnly: true });
+  assert.deepEqual(normalizeCatalog([]), { items: [], categories: [] });
+  assert.equal(items[0].category, "B");
 });

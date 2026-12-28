@@ -43,23 +43,46 @@ type service struct {
 	Name        string `json:"name"`
 	URL         string `json:"url"`
 	Description string `json:"description"`
-	Category    string `json:"category"`
+	Category    string `json:"category,omitempty"` // Legacy arrays only.
 	Icon        string `json:"icon"`
+}
+
+type category struct {
+	Name string   `json:"name"`
+	IDs  []string `json:"ids"`
+}
+
+type document struct {
+	Items      []service  `json:"items"`
+	Categories []category `json:"categories"`
 }
 
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 
 const maxBytes = 1 << 20
 
+func validCategory(name string) bool {
+	return strings.TrimSpace(name) != "" && utf8.RuneCountInString(name) <= 16 &&
+		strings.IndexFunc(name, unicode.IsControl) == -1
+}
+
 func parseCatalog(body []byte) ([]byte, error) {
-	var items []service
+	// Keep legacy arrays in their original wire format (including their ETag)
+	// until a client explicitly saves a categorized document.
+	body = bytes.TrimSpace(body)
+	legacy := len(body) > 0 && body[0] == '['
+	var doc document
+	var target any = &doc
+	if legacy {
+		target = &doc.Items
+	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&items); err != nil || items == nil || len(items) > 256 || decoder.Decode(new(any)) != io.EOF {
+	if err := decoder.Decode(target); err != nil || doc.Items == nil || len(doc.Items) > 256 || decoder.Decode(new(any)) != io.EOF {
 		return nil, errors.New("invalid service list")
 	}
 	seen := make(map[string]bool)
-	for _, item := range items {
+	for _, item := range doc.Items {
 		if !validURL(item.URL) {
 			return nil, errors.New("invalid service URL")
 		}
@@ -67,18 +90,51 @@ func parseCatalog(body []byte) ([]byte, error) {
 			return nil, errors.New("invalid service ID or icon")
 		}
 		seen[item.ID] = true
-		if strings.TrimSpace(item.Name) == "" || strings.TrimSpace(item.Category) == "" ||
-			utf8.RuneCountInString(item.Name) > 48 || utf8.RuneCountInString(item.Category) > 16 ||
+		if strings.TrimSpace(item.Name) == "" || utf8.RuneCountInString(item.Name) > 48 ||
 			utf8.RuneCountInString(item.Description) > 80 ||
-			strings.IndexFunc(item.Name+item.Category+item.Description, unicode.IsControl) != -1 {
+			strings.IndexFunc(item.Name+item.Description, unicode.IsControl) != -1 {
 			return nil, errors.New("invalid service details")
 		}
+		if (legacy && !validCategory(item.Category)) || (!legacy && item.Category != "") {
+			return nil, errors.New("invalid service category")
+		}
 	}
-	data, err := json.MarshalIndent(items, "", "  ")
+	if !legacy {
+		if err := validateCategories(doc.Categories, seen); err != nil {
+			return nil, err
+		}
+	}
+	data, err := json.MarshalIndent(target, "", "  ")
 	if len(data) > maxBytes {
 		return nil, errors.New("catalog too large")
 	}
 	return data, err
+}
+
+func validateCategories(categories []category, services map[string]bool) error {
+	if categories == nil || len(categories) > 256 {
+		return errors.New("invalid category list")
+	}
+	names := make(map[string]bool)
+	assigned := make(map[string]bool)
+	for _, group := range categories {
+		if !validCategory(group.Name) || names[group.Name] || group.IDs == nil {
+			return errors.New("invalid category")
+		}
+		names[group.Name] = true
+		members := make(map[string]bool)
+		for _, id := range group.IDs {
+			if !services[id] || members[id] {
+				return errors.New("invalid category membership")
+			}
+			members[id] = true
+			assigned[id] = true
+		}
+	}
+	if len(assigned) != len(services) {
+		return errors.New("every service needs a category")
+	}
+	return nil
 }
 
 func validURL(raw string) bool {

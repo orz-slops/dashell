@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -154,5 +156,58 @@ func TestLANAddresses(t *testing.T) {
 		if validURL(address) {
 			t.Errorf("accepted invalid address %q", address)
 		}
+	}
+}
+
+func TestLegacyCatalogIsNotRewrittenOnRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "services.json")
+	legacy := `[{"id":"z","name":"Z","url":"https://z","icon":"link","category":"B"},
+	{"id":"a","name":"A","url":"https://a","icon":"link","category":"A"},
+	{"id":"b","name":"B","url":"https://b","icon":"link","category":"B"}]`
+	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := newHandler(t, path, false)
+	rec := send(handler, "GET", "", "")
+	disk, err := os.ReadFile(path)
+	var rows []struct{ ID, Category string }
+	if err != nil || string(disk) != legacy || rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &rows) != nil ||
+		len(rows) != 3 || rows[0].ID != "z" || rows[1].Category != "A" || rows[2].ID != "b" {
+		t.Fatal("reading a legacy catalog changed its contents or order")
+	}
+	converted := `{"items":[{"id":"z","name":"Z","url":"https://z","description":"","icon":"link"},
+	{"id":"a","name":"A","url":"https://a","description":"","icon":"link"},{"id":"b","name":"B","url":"https://b","description":"","icon":"link"}],
+	"categories":[{"name":"B","ids":["z","b"]},{"name":"A","ids":["a","b","z"]},{"name":"empty","ids":[]}]}`
+	version := rec.Header().Get("ETag")
+	saved := send(handler, "PUT", converted, version)
+	if saved.Code != 200 || saved.Header().Get("ETag") == version {
+		t.Fatalf("multi-category save returned %d", saved.Code)
+	}
+	if send(handler, "PUT", legacy, version).Code != 412 {
+		t.Fatal("stale write overwrote categories")
+	}
+	restarted := send(newHandler(t, path, false), "GET", "", "")
+	var want, got any
+	if json.Unmarshal([]byte(converted), &want) != nil || json.Unmarshal(restarted.Body.Bytes(), &got) != nil ||
+		!reflect.DeepEqual(want, got) || saved.Header().Get("ETag") != restarted.Header().Get("ETag") {
+		t.Fatal("memberships or order changed on restart")
+	}
+}
+
+func TestCategoryValidation(t *testing.T) {
+	for _, categories := range []string{
+		`null`, `[]`, `[{"name":"A","ids":[]}]`, `[{"name":"A","ids":null}]`,
+		`[{"name":"A","ids":["a","a"]}]`, `[{"name":"A","ids":["a","b"]}]`,
+		`[{"name":"A","ids":["a"]},{"name":"A","ids":[]}]`, `[{"name":" ","ids":["a"]}]`,
+		`[{"name":"bad\n","ids":["a"]}]`, `[{"name":"12345678901234567","ids":["a"]}]`,
+		`[{"name":"A","ids":["a"],"extra":1}]`,
+	} {
+		body := `{"items":[{"id":"a","name":"A","url":"https://a","description":"","icon":"link"}],"categories":` + categories + `}`
+		if _, err := parseCatalog([]byte(body)); err == nil {
+			t.Errorf("accepted invalid categories %s", categories)
+		}
+	}
+	if _, err := parseCatalog([]byte(`{"items":[],"categories":[]}`)); err != nil {
+		t.Fatal(err)
 	}
 }

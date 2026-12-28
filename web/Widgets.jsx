@@ -17,7 +17,7 @@ export function ThemePicker() {
   }, [theme, colorScheme, amoled]);
 
   return <ThemeMenu trigger={() => (
-    <Button variant="outline" aria-label={"切换主题，当前为" + theme.label} title="切换主题">
+    <Button className="theme-trigger" variant="outline" aria-label={"切换主题，当前为" + theme.label} title="切换主题">
       <Palette className="lit" />
       <span className="theme-name">{theme.label}</span>
       <ChevronDown className="theme-chevron" />
@@ -135,15 +135,20 @@ function Clock() {
   </>;
 }
 
-export function Hero({ query, change }) {
+export function Hero({ query, change, disabled }) {
   const input = useRef(null);
   const { theme } = useTheme();
   const { src, hue } = theme.artwork;
   const night = theme.dark.tokens;
   useEffect(() => {
     function focus(e) {
-      if (e.defaultPrevented || e.isComposing || document.querySelector('[role="dialog"]') ||
-        e.target.closest?.("input, textarea, [contenteditable]")) return;
+      if (disabled || e.defaultPrevented || e.isComposing || document.querySelector('[role="dialog"], [role="tree"]')) return;
+      if (e.key === "Escape" && document.activeElement !== input.current) {
+        change("");
+        return;
+      }
+      if (e.target !== input.current && e.target.closest?.("input, textarea, [contenteditable]")) return;
+      if (e.target === input.current && e.key === "/") return;
       if (e.key === "/" || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
         e.preventDefault();
         input.current.focus();
@@ -152,21 +157,23 @@ export function Hero({ query, change }) {
     }
     window.addEventListener("keydown", focus);
     return () => window.removeEventListener("keydown", focus);
-  }, []);
+  }, [change, disabled]);
   return (
-    <section className="hero" aria-label="本地时间与服务搜索"
+    <section className="hero wrap" aria-label="本地时间与服务搜索"
       style={{ "--sky": night.background, "--digits": night.foreground, "--neon": night.primary }}>
-      <img className="scenery" src={src} alt="" fetchPriority="high" style={{ filter: "hue-rotate(" + hue + "deg)" }} />
+      <div className="panorama">
+        <img className="scenery" src={src} alt="" fetchPriority="high" style={{ filter: "hue-rotate(" + hue + "deg)" }} />
+      </div>
       <Clock />
       <div role="search" className="search">
-        <SearchInput ref={input} value={query} placeholder="搜索服务或地址…" aria-label="搜索服务或地址"
+        <SearchInput disabled={disabled} ref={input} value={query} placeholder="搜索服务或地址…" aria-label="搜索服务或地址"
           autoComplete="off" spellCheck="false" enterKeyHint="search" onValueChange={change}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (e.key === "Escape") { change(""); input.current.blur(); }
             if (e.key === "Enter") document.querySelector(".service-link")?.click();
           }} />
-        {!query && <Kbd>/</Kbd>}
+        {!query && !disabled && <Kbd>/</Kbd>}
       </div>
     </section>
   );
