@@ -1,11 +1,28 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@orz/ui/components/button";
-import { CalendarDays, Download, Link, Plus, Search, Share, X } from "lucide-react";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@orz/ui/components/dialog";
+import { Kbd } from "@orz/ui/components/kbd";
+import { SearchInput } from "@orz/ui/components/search-input";
+import { ThemeMenu } from "@orz/ui/components/theme-menu";
+import { useTheme } from "@orz/ui/theme";
+import { CalendarDays, ChevronDown, Download, Link, Palette, Share } from "lucide-react";
 import { icons } from "./catalog.js";
 
+export function ThemePicker() {
+  const { theme, colorScheme, amoled } = useTheme();
+  useLayoutEffect(() => {
+    document.body.classList.toggle("amoled", amoled);
+    const color = getComputedStyle(document.documentElement).getPropertyValue("--orz-sidebar");
+    document.querySelector('meta[name="theme-color"]').content = amoled ? "#000000" : color.trim();
+  }, [theme, colorScheme, amoled]);
 
-export function Action({ className = "", ...props }) {
-  return <Button type="button" className={"action " + className} {...props} />;
+  return <ThemeMenu trigger={() => (
+    <Button variant="outline" aria-label={"切换主题，当前为" + theme.label} title="切换主题">
+      <Palette className="lit" />
+      <span className="theme-name">{theme.label}</span>
+      <ChevronDown className="theme-chevron" />
+    </Button>
+  )} />;
 }
 
 export function Logo({ name }) {
@@ -14,24 +31,13 @@ export function Logo({ name }) {
 }
 
 export function Modal({ title, close, children, busy = false }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    el.showModal();
-    return () => el.close();
-  }, []);
   return (
-    <dialog aria-labelledby="modal-title" ref={ref}
-      onCancel={(e) => { e.preventDefault(); if (!busy) close(); }}
-      onClick={(e) => { if (e.target === ref.current && !busy) close(); }}>
-      <section className="modal-inner">
-        <div className="modal-heading">
-          <h2 id="modal-title">{title}</h2>
-          <button className="icon-button" aria-label="关闭" disabled={busy} onClick={close}><X /></button>
-        </div>
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) close(); }}>
+      <DialogContent aria-describedby={undefined} showCloseButton={!busy} className="modal">
+        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
         {children}
-      </section>
-    </dialog>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -66,18 +72,18 @@ export function Install() {
   if (installed) return null;
   return (
     <>
-      <button className="install" aria-label="安装应用" onClick={install}>
+      <Button className="install" variant="ghost" aria-label="安装应用" onClick={install}>
         <Download size={17} /><span>安装应用</span>
-      </button>
+      </Button>
       {info && <Modal title="安装 Dashell" close={() => setInfo(false)}>
-        <div className="install-help">
+        <DialogBody className="install-help">
           {!window.isSecureContext && <p className="warning">请先使用手机信任的 HTTPS 地址打开本站，才能启用安装和离线缓存。</p>}
           <h3><Share /> iPhone / iPad</h3>
           <p>用 Safari 打开本站，点「分享」，选择「添加到主屏幕」，如有「作为网页 App 打开」请开启。</p>
           <h3><Download /> Android / 桌面</h3>
           <p>用 Chrome 或 Edge 打开本站，在浏览器菜单中选「安装应用」或「添加到主屏幕」。</p>
           <p>安装后可以离线查看上次同步的清单。打开内网服务仍需连接家庭网络或 VPN。</p>
-        </div>
+        </DialogBody>
       </Modal>}
     </>
   );
@@ -131,9 +137,13 @@ function Clock() {
 
 export function Hero({ query, change }) {
   const input = useRef(null);
+  const { theme } = useTheme();
+  const { src, hue } = theme.artwork;
+  const night = theme.dark.tokens;
   useEffect(() => {
     function focus(e) {
-      if (document.querySelector("dialog[open]") || e.target === input.current || e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || document.querySelector('[role="dialog"]') ||
+        e.target.closest?.("input, textarea, [contenteditable]")) return;
       if (e.key === "/" || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
         e.preventDefault();
         input.current.focus();
@@ -144,25 +154,20 @@ export function Hero({ query, change }) {
     return () => window.removeEventListener("keydown", focus);
   }, []);
   return (
-    <section className="hero" aria-label="本地时间与服务搜索">
+    <section className="hero" aria-label="本地时间与服务搜索"
+      style={{ "--sky": night.background, "--digits": night.foreground, "--neon": night.primary }}>
+      <img className="scenery" src={src} alt="" fetchPriority="high" style={{ filter: "hue-rotate(" + hue + "deg)" }} />
       <Clock />
       <div role="search" className="search">
-        <Search size={19} />
-        <input ref={input} value={query} placeholder="搜索服务或地址…" aria-label="搜索服务或地址"
-          autoComplete="off" spellCheck="false" type="search" enterKeyHint="search"
-          onChange={(e) => change(e.target.value)}
+        <SearchInput ref={input} value={query} placeholder="搜索服务或地址…" aria-label="搜索服务或地址"
+          autoComplete="off" spellCheck="false" enterKeyHint="search" onValueChange={change}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (e.key === "Escape") { change(""); input.current.blur(); }
             if (e.key === "Enter") document.querySelector(".service-link")?.click();
           }} />
-        {query ? <button className="icon-button" aria-label="清空搜索" onClick={() => { change(""); input.current.focus(); }}><X /></button>
-          : <kbd>/</kbd>}
+        {!query && <Kbd>/</Kbd>}
       </div>
     </section>
   );
-}
-
-export function AddButton({ onClick }) {
-  return <Action onClick={onClick} className="add"><Plus size={18} strokeWidth={2.5} />添加服务</Action>;
 }
