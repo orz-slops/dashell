@@ -12,11 +12,11 @@ importers:
         specifier: ^5.2.5
         version: 5.3.1
       '@orz/themes':
-        specifier: 0.1.3-master.20261226182659.ge152b68
-        version: 0.1.3-master.20261226182659.ge152b68
+        specifier: 0.1.3-master.20261228171408.g218dc12
+        version: 0.1.3-master.20261228171408.g218dc12
       '@orz/ui':
         specifier: master
-        version: 0.1.3-master.20261226182659.ge152b68(lucide-react@1.96.0(react@19.3.1))(radix-ui@1.10.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vite@8.4.6)
+        version: 0.1.3-master.20261228171408.g218dc12(lucide-react@1.96.0(react@19.3.1))(radix-ui@1.10.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vite@8.4.6)
       lucide-react:
         specifier: ^1.0.0
         version: 1.96.0(react@19.3.1)
@@ -60,14 +60,14 @@ packages:
   '@fontsource-variable/space-grotesk@5.3.1':
     resolution: {integrity: sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg==}
 
-  '@orz/query@0.1.3-master.20261226182659.ge152b68':
-    resolution: {integrity: sha512-5ADL8KtGMuHGUuG4PQuicJLu+jzTnbr40Zx2MupRBj13zw6hZczIvrf1k4HxthqbMqouo2ApcHuXV+4Dip/vsw==}
+  '@orz/query@0.1.3-master.20261228171408.g218dc12':
+    resolution: {integrity: sha512-T7036GgXQd944tkutthk+Gn+aCOwMQaY/ZKgpOtv85fqP3qIX6LykSNHQ6KeO+jC/OsUCA5cMFDtP1cw43QZZw==}
 
-  '@orz/themes@0.1.3-master.20261226182659.ge152b68':
-    resolution: {integrity: sha512-2In0mWOXRWMZfMFVNvbVBdgawqpG2Sdiwar9cjbfVTJwrlwJmASIyHZzI6qgpJttrdZE/rB94u+KTTp6a97oYw==}
+  '@orz/themes@0.1.3-master.20261228171408.g218dc12':
+    resolution: {integrity: sha512-U549nzkQs7BqYTxXHuZ7i0t/BuOAN5WMouaFWDc0mHR9LVYGP0QdOx5iDB/ikwc41SmhXM2SJIntSNxqiMtuug==}
 
-  '@orz/ui@0.1.3-master.20261226182659.ge152b68':
-    resolution: {integrity: sha512-RoH1Au8G8Jay+f8fNYHYJvGUNs9NIEj0p11sSQtxQR/ELFVmvtjmPI4ujArLgmugi16U/R5KQdiawLY9DZ/HGw==}
+  '@orz/ui@0.1.3-master.20261228171408.g218dc12':
+    resolution: {integrity: sha512-9TfBVZ0ZFOjx1hlewW/Es4e7z0D2A+QspjyRcO2Lo9BOuKVHQSrXXuWfnRetX7+/KtjRuEa2yojMbaoez+rqUQ==}
     hasBin: true
     peerDependencies:
       '@fontsource-variable/noto-sans': ^5
@@ -887,6 +887,10 @@ packages:
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
+  aria-hidden@1.2.6:
+    resolution: {integrity: sha512-ik3ZgC9dY/lYVVM++OISsaYDeg1tb0VtP5uL3ouh1koGOaUMDPpbFIei4JkFimWUFPn90sbMNMXQAIVOlnYKJA==}
+    engines: {node: '>=10'}
+
   clsx@2.1.1:
     resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
     engines: {node: '>=6'}
@@ -1210,14 +1214,15 @@ snapshots:
 
   '@fontsource-variable/space-grotesk@5.3.1': {}
 
-  '@orz/query@0.1.3-master.20261226182659.ge152b68': {}
+  '@orz/query@0.1.3-master.20261228171408.g218dc12': {}
 
-  '@orz/themes@0.1.3-master.20261226182659.ge152b68': {}
+  '@orz/themes@0.1.3-master.20261228171408.g218dc12': {}
 
-  '@orz/ui@0.1.3-master.20261226182659.ge152b68(lucide-react@1.96.0(react@19.3.1))(radix-ui@1.10.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vite@8.4.6)':
+  '@orz/ui@0.1.3-master.20261228171408.g218dc12(lucide-react@1.96.0(react@19.3.1))(radix-ui@1.10.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vite@8.4.6)':
     dependencies:
-      '@orz/query': 0.1.3-master.20261226182659.ge152b68
-      '@orz/themes': 0.1.3-master.20261226182659.ge152b68
+      '@orz/query': 0.1.3-master.20261228171408.g218dc12
+      '@orz/themes': 0.1.3-master.20261228171408.g218dc12
+      aria-hidden: 1.2.6
       clsx: 2.1.1
       culori: 4.0.2
       lucide-react: 1.96.0(react@19.3.1)
@@ -1914,6 +1919,10 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  aria-hidden@1.2.6:
+    dependencies:
+      tslib: 2.9.1
 
   clsx@2.1.1: {}
 

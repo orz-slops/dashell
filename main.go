@@ -61,6 +61,8 @@ var identifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 
 const maxBytes = 1 << 20
 
+var errCatalogTooLarge = errors.New("catalog too large")
+
 func validCategory(name string) bool {
 	return strings.TrimSpace(name) != "" && utf8.RuneCountInString(name) <= 16 &&
 		strings.IndexFunc(name, unicode.IsControl) == -1
@@ -86,7 +88,7 @@ func parseCatalog(body []byte) ([]byte, error) {
 		if !validURL(item.URL) {
 			return nil, errors.New("invalid service URL")
 		}
-		if !identifier.MatchString(item.ID) || seen[item.ID] || !identifier.MatchString(item.Icon) {
+		if !identifier.MatchString(item.ID) || seen[item.ID] || !validIcon(item.Icon) {
 			return nil, errors.New("invalid service ID or icon")
 		}
 		seen[item.ID] = true
@@ -106,7 +108,7 @@ func parseCatalog(body []byte) ([]byte, error) {
 	}
 	data, err := json.MarshalIndent(target, "", "  ")
 	if len(data) > maxBytes {
-		return nil, errors.New("catalog too large")
+		return nil, errCatalogTooLarge
 	}
 	return data, err
 }
@@ -220,7 +222,11 @@ func (c *catalog) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if next, err = parseCatalog(body); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			status := http.StatusBadRequest
+			if errors.Is(err, errCatalogTooLarge) {
+				status = http.StatusRequestEntityTooLarge
+			}
+			http.Error(w, err.Error(), status)
 			return
 		}
 	}
@@ -266,6 +272,9 @@ func routes(c *catalog, web fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/services", c)
 	mux.Handle("PUT /api/services", http.NewCrossOriginProtection().Handler(c))
+	if !c.readOnly {
+		mux.Handle("POST /api/icons/app-store/{country}/{id}", http.NewCrossOriginProtection().Handler(appStoreIcon(nil)))
+	}
 	mux.Handle("GET /", http.FileServerFS(web))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")

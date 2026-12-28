@@ -10,6 +10,7 @@ import {
   ArrowUpDown, Check, CodeXml, Database, Ellipsis, Folder, Folders, Pencil, Play, Plus, SearchX, Server, Star,
 } from "lucide-react";
 import { groups, load, store, visibleCategories } from "./catalog.js";
+import { customIcon } from "./icons.js";
 import { useCatalog } from "./useCatalog.js";
 import { Hero, Install, Logo, ThemePicker } from "./Widgets.jsx";
 import { Editor } from "./Editor.jsx";
@@ -36,7 +37,7 @@ function Dock({ items, favorites }) {
       {links.map(({ id, url, icon, name }) => <Tooltip key={id} delayDuration={80}>
         <TooltipTrigger asChild>
           <a className="dock-item" href={url} target="_blank" rel="noopener noreferrer" aria-label={name}>
-            <span className="dock-icon" data-icon={icon}><Logo name={icon} /></span>
+            <span className="dock-icon" data-icon={customIcon(icon) ? "custom" : icon}><Logo name={icon} /></span>
             <span className="dock-label">{name}</span>
           </a>
         </TooltipTrigger>

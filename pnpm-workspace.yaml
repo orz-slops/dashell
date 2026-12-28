@@ -1,0 +1,4 @@
+minimumReleaseAgeExclude:
+  - '@orz/themes@0.1.3-master.20261228171408.g218dc12'
+  - '@orz/query@0.1.3-master.20261228171408.g218dc12'
+  - '@orz/ui@0.1.3-master.20261228171408.g218dc12'

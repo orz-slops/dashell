@@ -7,6 +7,7 @@ import { ThemeMenu } from "@orz/ui/components/theme-menu";
 import { useTheme } from "@orz/ui/theme";
 import { CalendarDays, ChevronDown, Download, Link, Palette, Share } from "lucide-react";
 import { icons } from "./catalog.js";
+import { customIcon } from "./icons.js";
 
 export function ThemePicker() {
   const { theme, colorScheme, amoled } = useTheme();
@@ -26,6 +27,7 @@ export function ThemePicker() {
 }
 
 export function Logo({ name }) {
+  if (customIcon(name)) return <img className="logo" src={name} alt="" draggable="false" />;
   if (!Object.hasOwn(icons, name) || name === "link") return <Link className="logo generic" />;
   return <svg aria-hidden="true" className="logo"><use href={"/services.svg#" + name} /></svg>;
 }

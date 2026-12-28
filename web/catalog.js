@@ -115,6 +115,7 @@ export async function requestCatalog(previous, next) {
   const response = await fetch("/api/services", { ...options, signal: AbortSignal.timeout(8000) });
   if (response.status === 412) throw new Error("清单已被其他设备更新，请取消本次操作，核对最新清单后重新编辑。");
   if (response.status === 405) throw new Error("清单为只读，无法保存。", { cause: 405 });
+  if (response.status === 413) throw new Error("清单过大，请将部分自定义图标换成内置图标后再保存。");
   if (!response.ok) throw new Error("无法保存，请检查清单内容和服务器连接。");
   const data = await response.json();
   const version = response.headers.get("ETag");

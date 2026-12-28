@@ -5,8 +5,9 @@ import { DialogBody, DialogFooter } from "@orz/ui/components/dialog";
 import { Field, FieldError } from "@orz/ui/components/field";
 import { Input } from "@orz/ui/components/input";
 import { Plus, Trash2 } from "lucide-react";
-import { editService, groups, icons, normalizeURL, removeService } from "./catalog.js";
-import { Logo, Modal } from "./Widgets.jsx";
+import { editService, groups, normalizeURL, removeService } from "./catalog.js";
+import { IconPicker } from "./IconPicker.jsx";
+import { Modal } from "./Widgets.jsx";
 
 function makeID() {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => n.toString(16).padStart(2, "0")).join("");
@@ -26,6 +27,7 @@ export function useUnsavedChanges(dirty) {
 
 function ServiceFields({ snapshot, item, change, submit, busy, setCanSave }) {
   const [icon, setIcon] = useState(item?.icon ?? "link");
+  const [loadingIcon, setLoadingIcon] = useState(false);
   const names = snapshot.categories.map((group) => group.name);
   if (!names.length) names.push(...groups);
   const [selected, setSelected] = useState(() => item
@@ -34,8 +36,8 @@ function ServiceFields({ snapshot, item, change, submit, busy, setCanSave }) {
   const [extra, setExtra] = useState("");
 
   useEffect(() => {
-    setCanSave(selected.length > 0 || !!extra.trim());
-  }, [selected, extra, setCanSave]);
+    setCanSave(!loadingIcon && (selected.length > 0 || !!extra.trim()));
+  }, [selected, extra, loadingIcon, setCanSave]);
 
   function build(form) {
     const service = {
@@ -61,6 +63,11 @@ function ServiceFields({ snapshot, item, change, submit, busy, setCanSave }) {
       <Field label="描述（选填）">
         <Input name="description" maxLength={80} placeholder="服务的简短说明" defaultValue={item?.description} />
       </Field>
+      <IconPicker icon={icon} disabled={busy} loading={loadingIcon} setLoading={setLoadingIcon}
+        select={(value) => {
+          if (value !== icon) change();
+          setIcon(value);
+        }} />
       <fieldset className="members">
         <legend>所属分类</legend>
         <p>至少选择一个分类。新加入的服务排在该分类末尾。</p>
@@ -74,18 +81,6 @@ function ServiceFields({ snapshot, item, change, submit, busy, setCanSave }) {
         <Input maxLength={16} aria-label="新分类" placeholder="或输入新分类" value={extra}
           onChange={(e) => setExtra(e.target.value)} />
       </fieldset>
-      <Field label="服务图标">
-        <div className="icon-picker" role="group">
-          {Object.entries(icons).map(([id, name]) =>
-            <Button variant={icon === id ? "default" : "secondary"} type="button" key={id}
-              aria-label={name} title={name} aria-pressed={icon === id} onClick={() => {
-                if (id !== icon) change();
-                setIcon(id);
-              }}>
-              <Logo name={id} />
-            </Button>)}
-        </div>
-      </Field>
     </fieldset>
   </form>;
 }
@@ -145,7 +140,7 @@ export function Editor({ item, manage, snapshot, close, onSave }) {
 
   function submit(e, build) {
     e.preventDefault();
-    if (confirm) return;
+    if (confirm || !canSave) return;
     const form = new FormData(e.currentTarget);
     save(() => build(form));
   }

@@ -18,7 +18,7 @@
             root = ./.;
             fileset = pkgs.lib.fileset.unions files;
           };
-          manifests = [ ./package.json ./pnpm-lock.yaml ];
+          manifests = [ ./package.json ./pnpm-lock.yaml ./pnpm-workspace.yaml ];
           frontend = pkgs.stdenvNoCC.mkDerivation {
             name = "dashell-web";
             src = source (manifests ++ [ ./web ./scripts ./vite.config.js ]);
@@ -28,7 +28,7 @@
               src = source manifests;
               inherit (tools) pnpm;
               fetcherVersion = 5;
-              hash = "sha256-+Ldcymq8eUY1mwHnIwhij2JekzfXpeuUsEXnRY586NE=";
+              hash = "sha256-jd/QnksJ/bevpr5SLfU96hqnh7aa55TexRayHqmFEKE=";
             };
             buildPhase = "pnpm build";
             installPhase = "cp -r dist $out";
@@ -39,7 +39,7 @@
           default = buildGo {
             pname = "dashell";
             version = "0.1.0";
-            src = source [ ./go.mod ./main.go ./main_test.go ./services.json ];
+            src = source [ ./go.mod ./main.go ./main_test.go ./icons.go ./icons_test.go ./services.json ];
             preBuild = "cp -r ${frontend} dist";
             vendorHash = null;
             env.CGO_ENABLED = 0;
