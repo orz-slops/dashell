@@ -10,7 +10,9 @@ export async function buildWorker(dir) {
   const files = await readdir(dir, { withFileTypes: true, recursive: true });
   for (const file of files.filter((entry) => entry.isFile())) {
     const path = relative(dir, join(file.parentPath, file.name)).split(sep).join("/");
-    if (path !== "sw.js") assets.push(path);
+    // go:embed excludes hidden files and directories, including Vite's build metadata.
+    if (path === "sw.js" || path.split("/").some((part) => /^[._]/.test(part))) continue;
+    assets.push(path);
   }
   if (!assets.includes("index.html")) throw new Error("Missing index.html");
   for (const path of assets.sort()) hash.update(path).update(await readFile(join(dir, path)));

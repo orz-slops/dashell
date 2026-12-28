@@ -26,6 +26,9 @@ test("offline shell precaches built assets, never intercepts API or LAN traffic,
   t.after(() => rm(dir, { recursive: true, force: true }));
   await cp(root, dir, { recursive: true });
   await mkdir(join(dir, "assets"));
+  await mkdir(join(dir, ".vite"));
+  await writeFile(join(dir, ".vite/orz-class-map.json"), "{}");
+  await writeFile(join(dir, "assets/_internal.js"), "");
   await writeFile(join(dir, "assets/test.js"), "export {}");
   await writeFile(join(dir, "index.html"), "<html></html>");
   const readWorker = async () => {
@@ -64,6 +67,8 @@ test("offline shell precaches built assets, never intercepts API or LAN traffic,
     await operation;
   }
   await lifecycle("install");
+  assert.equal(shell.has("/.vite/orz-class-map.json"), false);
+  assert.equal(shell.has("/assets/_internal.js"), false);
   await lifecycle("activate");
   assert.deepEqual(deleted, ["dashell-old"]);
   function route(path, method = "GET") {

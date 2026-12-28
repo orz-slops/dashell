@@ -14,7 +14,7 @@
         in
         {
           default = pkgs.mkShell {
-            packages = builtins.attrValues tools ++ [ pkgs.gopls pkgs.nixfmt ];
+            packages = builtins.attrValues tools ++ [ pkgs.gopls pkgs.nixfmt pkgs.ko pkgs.actionlint ];
           };
         });
     };

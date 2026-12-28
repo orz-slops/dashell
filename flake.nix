@@ -14,15 +14,33 @@
           pkgs = nixpkgs.legacyPackages.${system};
           tools = import ./.nix/common.nix { inherit pkgs; };
           buildGo = pkgs.buildGoModule.override { inherit (tools) go; };
+          source = files: pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions files;
+          };
+          manifests = [ ./package.json ./pnpm-lock.yaml ];
+          frontend = pkgs.stdenvNoCC.mkDerivation {
+            name = "dashell-web";
+            src = source (manifests ++ [ ./web ./scripts ./vite.config.js ]);
+            nativeBuildInputs = [ tools.node tools.pnpm pkgs.pnpmConfigHook ];
+            pnpmDeps = pkgs.fetchPnpmDeps {
+              pname = "dashell";
+              src = source manifests;
+              inherit (tools) pnpm;
+              fetcherVersion = 5;
+              hash = "sha256-+Ldcymq8eUY1mwHnIwhij2JekzfXpeuUsEXnRY586NE=";
+            };
+            buildPhase = "pnpm build";
+            installPhase = "cp -r dist $out";
+          };
         in
         {
+          inherit frontend;
           default = buildGo {
             pname = "dashell";
             version = "0.1.0";
-            src = pkgs.lib.fileset.toSource {
-              root = ./.;
-              fileset = pkgs.lib.fileset.unions [ ./go.mod ./main.go ./main_test.go ./services.json ];
-            };
+            src = source [ ./go.mod ./main.go ./main_test.go ./services.json ];
+            preBuild = "cp -r ${frontend} dist";
             vendorHash = null;
             env.CGO_ENABLED = 0;
             meta.mainProgram = "dashell";

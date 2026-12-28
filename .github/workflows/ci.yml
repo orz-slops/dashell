@@ -1,0 +1,89 @@
+name: Test and publish Dashell
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashell-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Build standalone binary from a clean checkout
+        run: nix build .
+      - name: Test frontend and browser flows
+        env:
+          PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: /usr/bin/google-chrome
+        run: |
+          nix develop -c pnpm install --frozen-lockfile
+          nix develop -c pnpm test
+          nix develop -c pnpm test:e2e
+      - name: Check Go and workflow files
+        run: |
+          nix develop -c actionlint
+          nix develop -c gofmt -w main.go main_test.go
+          git diff --exit-code -- main.go main_test.go
+          nix develop -c go vet ./...
+          nix develop -c go test ./...
+          nix develop -c go build ./...
+      - name: Build local image and verify the data mount
+        shell: bash
+        run: |
+          nix develop -c ko build --local --base-import-paths --platform=linux/amd64 --tags=ci .
+          data=$(mktemp -d)
+          container=$(docker run --detach --rm --read-only \
+            --user "$(id -u):$(id -g)" --volume "$data:/data" \
+            --publish 127.0.0.1:18080:8080 ko.local/dashell:ci)
+          trap 'docker rm -f "$container"' EXIT
+          url=http://127.0.0.1:18080
+          curl -fsS --retry 5 --retry-connrefused "$url/" -o /dev/null
+          etag=$(curl -fsS -o /dev/null -w '%header{etag}' "$url/api/services")
+          curl -fsS -X PUT -H "If-Match: $etag" -H "Content-Type: application/json" \
+            --data '[]' "$url/api/services"
+          test "$(cat "$data/services.json")" = '[]'
+
+  publish:
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Prepare files for go:embed
+        run: |
+          nix build .#frontend
+          cp -r result/. dist/
+      - name: Publish multi-platform image to GHCR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | nix develop -c ko login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GH_TOKEN
+          export KO_DOCKER_REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tag=latest
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          fi
+          nix develop -c ko build --bare --tags="$tag,sha-${GITHUB_SHA:0:12}" \
+            --image-label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --image-label "org.opencontainers.image.revision=$GITHUB_SHA" .

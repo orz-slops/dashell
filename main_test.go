@@ -17,7 +17,47 @@ func newHandler(t *testing.T, path string, readOnly bool) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return routes(c, t.TempDir())
+	files, err := webFiles("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return routes(c, files)
+}
+
+func TestEmbeddedFrontend(t *testing.T) {
+	handler := newHandler(t, filepath.Join(t.TempDir(), "services.json"), false)
+	for path, marker := range map[string]string{
+		"/":                     `<div id="root">`,
+		"/manifest.webmanifest": "standalone",
+		"/sw.js":                "/assets/",
+		"/icon-192.png":         "PNG",
+	} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte(marker)) {
+			t.Errorf("missing embedded resource %s (HTTP %d)", path, rec.Code)
+		}
+	}
+}
+
+func TestExternalFrontend(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := webFiles(dir); err == nil {
+		t.Fatal("accepted external directory without index.html")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("external"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := webFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := routes(&catalog{data: examples}, files)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != "external" {
+		t.Fatal("external frontend override failed")
+	}
 }
 
 func send(handler http.Handler, method, body, version string) *httptest.ResponseRecorder {

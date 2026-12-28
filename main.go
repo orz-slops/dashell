@@ -3,12 +3,13 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"mime"
 	"net/http"
@@ -27,6 +28,15 @@ import (
 
 //go:embed services.json
 var examples []byte
+
+//go:embed dist
+var frontend embed.FS
+
+// ko overrides these defaults for the container. Explicit flags still win.
+var (
+	defaultListen = "127.0.0.1:8080"
+	defaultConfig = "data/services.json"
+)
 
 type service struct {
 	ID          string `json:"id"`
@@ -181,11 +191,26 @@ func (c *catalog) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Write(c.data)
 }
 
-func routes(c *catalog, web string) http.Handler {
+func webFiles(dir string) (fs.FS, error) {
+	if dir == "" {
+		return fs.Sub(frontend, "dist")
+	}
+	files := os.DirFS(dir)
+	info, err := fs.Stat(files, "index.html")
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("index.html must be a regular file")
+	}
+	return files, nil
+}
+
+func routes(c *catalog, web fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/services", c)
 	mux.Handle("PUT /api/services", http.NewCrossOriginProtection().Handler(c))
-	mux.Handle("GET /", http.FileServer(http.Dir(web)))
+	mux.Handle("GET /", http.FileServerFS(web))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
@@ -199,9 +224,9 @@ func routes(c *catalog, web string) http.Handler {
 }
 
 func main() {
-	listen := flag.String("listen", "127.0.0.1:8080", "HTTP listen address")
-	web := flag.String("web", "dist", "built frontend directory")
-	config := flag.String("config", "data/services.json", "service list file")
+	listen := flag.String("listen", defaultListen, "HTTP listen address")
+	web := flag.String("web", "", "serve an external frontend directory instead of the embedded site")
+	config := flag.String("config", defaultConfig, "service list file")
 	readOnly := flag.Bool("read-only", false, "disable catalog writes")
 	cert := flag.String("tls-cert", "", "TLS certificate file")
 	key := flag.String("tls-key", "", "TLS key file")
@@ -210,8 +235,9 @@ func main() {
 	if (*cert == "") != (*key == "") {
 		log.Fatal("Set -tls-cert and -tls-key together.")
 	}
-	if _, err := os.Stat(filepath.Join(*web, "index.html")); err != nil {
-		log.Fatal("Missing frontend. Run pnpm build or set -web.")
+	files, err := webFiles(*web)
+	if err != nil {
+		log.Fatalf("Cannot load frontend: %v", err)
 	}
 	c, err := openCatalog(*config, *readOnly)
 	if err != nil {
@@ -219,7 +245,7 @@ func main() {
 	}
 	server := &http.Server{
 		Addr:              *listen,
-		Handler:           routes(c, *web),
+		Handler:           routes(c, files),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

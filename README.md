@@ -2,9 +2,58 @@
 
 像素夜城风格的 Homelab 导航页。Go 提供共享清单和静态文件，React 负责界面。手机与电脑共享服务地址，每台设备独立保存星标、视图和最近同步的清单。所有字体、图标和插画都由本站提供。
 
-## 启动
+## 单文件部署
 
-在项目根目录使用已启用 flakes 的 Nix。第一次需要能访问 GitHub、Nix 缓存和提供 `@orz/ui` 的 npm 仓库。
+在项目根目录使用已启用 flakes 的 Nix。第一次构建需要能访问 GitHub、Nix 缓存和 npm 仓库。
+
+```sh
+nix build .
+./result/bin/dashell
+```
+
+打开 <http://127.0.0.1:8080>。构建会先生成前端，再将网页、字体、图标、离线缓存脚本和示例清单嵌入 Go 程序。部署时只需复制 `result/bin/dashell`。默认在工作目录的 `data/services.json` 保存共享清单。升级时保持工作目录或 `-config` 路径不变，替换程序并重启。
+
+## Docker
+
+GitHub Actions 发布的镜像名为 `ghcr.io/<owner>/<repo>`，其中仓库所有者和仓库名均为小写。以下示例适用于 Linux 上的常规 Docker，请将镜像名替换为自己的仓库地址。
+
+```sh
+mkdir -p data
+docker run -d --name dashell --restart unless-stopped \
+  --user "$(id -u):$(id -g)" --read-only \
+  -v "$PWD/data:/data" -p 127.0.0.1:8080:8080 \
+  ghcr.io/owner/dashell:latest
+```
+
+镜像默认监听 `:8080`，把清单写入 `/data/services.json`。请挂载整个可写目录，保存时服务会在同一目录创建临时文件并原子替换清单。上例用宿主机当前用户写入目录。保留镜像默认用户时，请让容器内 UID/GID `65532:65532` 有权写入挂载目录。Docker 的 `--read-only` 只限制容器根文件系统。若要禁止编辑清单，在镜像名后追加程序参数 `-read-only`。
+
+示例只将端口映射到本机。其他设备可通过可信的 HTTPS 反向代理访问。**默认没有登录验证，请勿直接将可写服务暴露到公网。**
+
+### 在本地用 ko 构建
+
+在已启动 Docker 的环境中运行以下命令。将 `linux/amd64` 换为 `linux/arm64` 即可为 ARM64 主机构建。
+
+```sh
+nix develop
+pnpm install --frozen-lockfile
+pnpm build
+ko build --local --base-import-paths --platform=linux/amd64 --tags=latest .
+```
+
+将上面的 `docker run` 命令中的镜像名换成 `ko.local/dashell:latest` 即可使用本地镜像。`.ko.yaml` 固定基础镜像，并通过 Go 链接参数设置容器内的默认地址和清单路径。仍可使用 `-listen`、`-config` 覆盖。
+
+### GitHub Actions
+
+`.github/workflows/ci.yml` 在拉取请求、推送到 `main` 或推送匹配 `v[0-9]*` 的标签时，运行 Nix 构建、前后端测试、浏览器测试和 Docker 挂载写入检查。只有推送事件通过检查后才会发布 `linux/amd64` 和 `linux/arm64` 镜像。
+
+| 触发事件 | GHCR 镜像标签 |
+| --- | --- |
+| 推送到 `main` | `latest` 和 `sha-<提交前 12 位>` |
+| 推送版本标签，如 `v1.2.3` | `v1.2.3` 和 `sha-<提交前 12 位>` |
+
+发布任务使用 GitHub 自动提供的凭据，并单独申请 `packages: write`。仓库或组织需允许 Actions 写入对应的 GHCR 包。私有镜像需要先登录 GHCR 才能拉取。
+
+## 开发
 
 ```sh
 nix develop
@@ -13,7 +62,7 @@ pnpm build
 go run .
 ```
 
-打开 <http://127.0.0.1:8080>。前端热更新可另开终端运行 `nix develop -c pnpm dev`，Vite 将 API 请求转给本地 8080 端口的 Go 服务。生产环境使用 `pnpm build` 生成的 `dist/`，其中包含离线缓存所需的 Service Worker。
+直接执行 Go 编译、测试或 ko 构建前，先运行 `pnpm build` 生成 `dist/`。前端热更新可另开终端运行 `nix develop -c pnpm dev`，Vite 将 API 请求转给本地 8080 端口的 Go 服务。使用 `go run . -web dist` 可直接读取外部构建目录。更新嵌入资源时需重新构建前端并编译 Go 程序。
 
 `package.json` 用 npm 的 `master` 标签选择 `@orz/ui`。`pnpm-lock.yaml` 固定了本次验证的解析结果。两份 flake 已锁定同一版 nixpkgs。更新工具链时按顺序运行以下命令。
 
@@ -23,7 +72,7 @@ nix flake update dev
 nix build
 ```
 
-`nix build` 只构建服务端。部署时复制 `result/bin/dashell` 和已生成的 `dist/`，从含有 `dist/` 的目录启动，或用 `-web` 指定目录。也可在开发环境中运行 `go build -o bin/dashell .`。
+只构建前端可用 `nix build .#frontend`。若依赖变动导致 Nix 报告 `dashell-pnpm-deps` 哈希不匹配，核对锁文件后更新 `flake.nix` 中的 `fetchPnpmDeps.hash` 并重新构建。
 
 ## 配置服务
 
@@ -37,7 +86,7 @@ nix build
 手机需要能够访问站点以及卡片中的内网地址。可通过可信的 HTTPS 反向代理转发到本机 8080 端口，保留原始 Host，使用独立域名的根路径。也可让 Go 直接加载手机信任的证书，证书域名应与访问地址一致。
 
 ```sh
-./bin/dashell -listen :8443 -tls-cert /path/to/fullchain.pem -tls-key /path/to/key.pem
+./result/bin/dashell -listen :8443 -tls-cert /path/to/fullchain.pem -tls-key /path/to/key.pem
 ```
 
 **默认无登录验证，任何能访问站点的设备均可读取并修改共享清单。** 仅在可信内网开放。需要限制写入时可启用 `-read-only`，或在反向代理添加认证。证书和清单请放在静态文件目录之外。
@@ -49,10 +98,13 @@ nix build
 ## 验证
 
 ```sh
-go test ./...
-go vet ./...
+pnpm install --frozen-lockfile
 pnpm test
 pnpm build
+go vet ./...
+go test ./...
+go build ./...
+actionlint
 pnpm exec playwright install chromium
 pnpm test:e2e
 ```
