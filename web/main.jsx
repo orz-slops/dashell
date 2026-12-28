@@ -20,16 +20,23 @@ import "./style.css";
 const themeStore = createThemeStore(themeOptions);
 const groupIcons = [Server, Play, Database, CodeXml];
 
+function moveHighlight(event) {
+  if (event.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const { left, width } = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty("--glint", (event.clientX - left) / width * 100 + "%");
+}
+
 function Dock({ items, favorites }) {
   const byID = new Map(items.map((s) => [s.id, s]));
   const links = favorites.map((id) => byID.get(id)).filter(Boolean);
   if (!links.length) return null;
-  return <nav className="dock" aria-label="收藏快捷入口">
+  return <nav className="dock" aria-label="收藏快捷入口" onPointerMove={moveHighlight}
+    onPointerLeave={(event) => event.currentTarget.style.removeProperty("--glint")}>
     <div className="dock-scroll">
       {links.map(({ id, url, icon, name }) => <Tooltip key={id} delayDuration={80}>
         <TooltipTrigger asChild>
           <a className="dock-item" href={url} target="_blank" rel="noopener noreferrer" aria-label={name}>
-            <span className="dock-icon"><Logo name={icon} /></span>
+            <span className="dock-icon" data-icon={icon}><Logo name={icon} /></span>
             <span className="dock-label">{name}</span>
           </a>
         </TooltipTrigger>

@@ -25,6 +25,43 @@ test.beforeEach(async ({ page, request }) => {
   await browse(page);
 });
 
+test("the panorama overlaps the first boards and frosted controls have opaque fallbacks", async ({ page }) => {
+  const scene = await page.locator(".panorama").boundingBox();
+  const first = page.locator(".board").first();
+  const title = await first.locator(".board-title").boundingBox();
+  const panel = await first.boundingBox();
+  expect(scene.y + scene.height).toBeGreaterThan(title.y + title.height);
+  expect(scene.y + scene.height).toBeLessThan(panel.y + panel.height);
+  await expect(page.locator(".panorama")).toHaveCSS("mask-image", "none");
+
+  const field = page.locator(".search > div");
+  const search = page.getByRole("searchbox");
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("html")).toHaveCSS("color-scheme", colorScheme);
+    await expect(dock(page)).toHaveCSS("backdrop-filter", /blur\(/);
+    await expect(field).toHaveCSS("backdrop-filter", /blur\(/);
+    await expect(field).toHaveCSS("background-color", /^rgba\(0, 0, 0, 0\./);
+    await search.fill("jelly");
+    await expect(search).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(field).toHaveCSS("outline-style", "solid");
+    await expect(dock(page)).toHaveCount(0);
+    await button(page, "Clear").click();
+    await expect(search).toBeFocused();
+    await search.press("Escape");
+    await expect(dock(page)).toBeVisible();
+  }
+
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+  });
+  for (const surface of [field, dock(page)]) {
+    await expect(surface).toHaveCSS("backdrop-filter", "none");
+    await expect(surface).toHaveCSS("background-color", /^rgb\(/);
+  }
+});
+
 test("panorama, compact groups, search shortcuts and favorite links", async ({ page, isMobile }) => {
   const cards = page.getByRole("article");
   await expect(cards).toHaveCount(13);
@@ -38,9 +75,13 @@ test("panorama, compact groups, search shortcuts and favorite links", async ({ p
   const jelly = dock(page).getByRole("link", { name: "Jellyfin" });
   await expect(jelly).toHaveAttribute("href", "http://jellyfin.home.arpa:8096");
   if (!isMobile) {
+    const highlight = () => dock(page).evaluate((el) => getComputedStyle(el).backgroundImage);
+    const initial = await highlight();
     await jelly.hover();
     await expect(page.getByRole("tooltip")).toHaveText("Jellyfin");
+    expect(await highlight()).not.toBe(initial);
     await page.mouse.move(0, 0);
+    await expect.poll(highlight).toBe(initial);
     await jelly.focus();
     await expect(page.getByRole("tooltip")).toHaveText("Jellyfin");
   } else {
@@ -315,8 +356,10 @@ test("the Dock has no six-item limit, respects reduced motion and hides when emp
     await rail.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
     await expect(dock(page).getByRole("link").last()).toBeInViewport();
   } else {
+    const initial = await dock(page).evaluate((el) => getComputedStyle(el).backgroundImage);
     await page.locator(".dock-item").first().hover();
     await expect(page.locator(".dock-icon").first()).toHaveCSS("transform", "none");
+    await expect(dock(page)).toHaveCSS("background-image", initial);
   }
   await page.evaluate(() => localStorage.setItem("dashell:stars", '["immich"]'));
   await page.reload();
