@@ -4,25 +4,27 @@
 
 ## 单文件部署
 
-在项目根目录使用已启用 flakes 的 Nix。第一次构建需要能访问 GitHub、Nix 缓存和 npm 仓库。
+在 Git 仓库根目录使用已启用 flakes 的 Nix。第一次构建需要能访问 GitHub、Nix 缓存和 npm 仓库。
 
 ```sh
-nix build .
+./scripts/nix-build
 ./result/bin/dashell
 ```
+
+仓库采用 Git SHA-256 格式。部分 Nix 版本直接执行 `nix build .` 会提示 `unknown object format 'sha256'`。`./scripts/nix-build` 将 Git 已跟踪文件的工作区内容复制到临时目录，再通过 `path:` 构建，避免把本地的 `data/` 和 `.env` 等未跟踪文件复制到 Nix 存储。新增源文件请先用 `git add` 加入版本管理。
 
 打开 <http://127.0.0.1:8080>。构建会先生成前端，再将网页、字体、图标、离线缓存脚本和示例清单嵌入 Go 程序。部署时只需复制 `result/bin/dashell`。默认在工作目录的 `data/services.json` 保存共享清单。升级时保持工作目录或 `-config` 路径不变，替换程序并重启。
 
 ## Docker
 
-GitHub Actions 发布的镜像名为 `ghcr.io/<owner>/<repo>`，其中仓库所有者和仓库名均为小写。以下示例适用于 Linux 上的常规 Docker，请将镜像名替换为自己的仓库地址。
+GitHub Actions 发布的镜像名为 `ghcr.io/<owner>/<repo>`，其中仓库所有者和仓库名均为小写。以下示例适用于 Linux 上的常规 Docker，使用本仓库的镜像。
 
 ```sh
 mkdir -p data
 docker run -d --name dashell --restart unless-stopped \
   --user "$(id -u):$(id -g)" --read-only \
   -v "$PWD/data:/data" -p 127.0.0.1:8080:8080 \
-  ghcr.io/owner/dashell:latest
+  ghcr.io/orz-slops/dashell:latest
 ```
 
 镜像默认监听 `:8080`，把清单写入 `/data/services.json`。请挂载整个可写目录，保存时服务会在同一目录创建临时文件并原子替换清单。上例用宿主机当前用户写入目录。保留镜像默认用户时，请让容器内 UID/GID `65532:65532` 有权写入挂载目录。Docker 的 `--read-only` 只限制容器根文件系统。若要禁止编辑清单，在镜像名后追加程序参数 `-read-only`。
@@ -34,7 +36,7 @@ docker run -d --name dashell --restart unless-stopped \
 在已启动 Docker 的环境中运行以下命令。将 `linux/amd64` 换为 `linux/arm64` 即可为 ARM64 主机构建。
 
 ```sh
-nix develop
+nix develop path:./.nix
 pnpm install --frozen-lockfile
 pnpm build
 ko build --local --base-import-paths --platform=linux/amd64 --tags=latest .
@@ -56,23 +58,23 @@ ko build --local --base-import-paths --platform=linux/amd64 --tags=latest .
 ## 开发
 
 ```sh
-nix develop
+nix develop path:./.nix
 pnpm install --frozen-lockfile
 pnpm build
 go run .
 ```
 
-直接执行 Go 编译、测试或 ko 构建前，先运行 `pnpm build` 生成 `dist/`。前端热更新可另开终端运行 `nix develop -c pnpm dev`，Vite 将 API 请求转给本地 8080 端口的 Go 服务。使用 `go run . -web dist` 可直接读取外部构建目录。更新嵌入资源时需重新构建前端并编译 Go 程序。
+直接执行 Go 编译、测试或 ko 构建前，先运行 `pnpm build` 生成 `dist/`。前端热更新可另开终端运行 `nix develop path:./.nix -c pnpm dev`，Vite 将 API 请求转给本地 8080 端口的 Go 服务。使用 `go run . -web dist` 可直接读取外部构建目录。更新嵌入资源时需重新构建前端并编译 Go 程序。
 
-`package.json` 用 npm 的 `master` 标签选择 `@orz/ui`。`pnpm-lock.yaml` 固定了本次验证的解析结果。两份 flake 已锁定同一版 nixpkgs。更新工具链时按顺序运行以下命令。
+`package.json` 用 npm 的 `master` 标签选择 `@orz/ui`。`pnpm-lock.yaml` 固定了本次验证的解析结果。两份 flake 已锁定同一版 nixpkgs。更新工具链时，请在全新检出的仓库中按顺序运行以下命令。`path:.` 会读取整个工作目录，包括 Git 忽略的文件，请勿在含有本地清单或凭据的目录中执行。
 
 ```sh
-nix flake update nixpkgs --flake ./.nix
-nix flake update dev
-nix build
+nix flake update nixpkgs --flake path:./.nix
+nix flake update dev --flake path:.
+./scripts/nix-build
 ```
 
-只构建前端可用 `nix build .#frontend`。若依赖变动导致 Nix 报告 `dashell-pnpm-deps` 哈希不匹配，核对锁文件后更新 `flake.nix` 中的 `fetchPnpmDeps.hash` 并重新构建。
+只构建前端可用 `./scripts/nix-build frontend`。若依赖变动导致 Nix 报告 `dashell-pnpm-deps` 哈希不匹配，核对锁文件后更新 `flake.nix` 中的 `fetchPnpmDeps.hash` 并重新构建。
 
 ## 配置服务
 

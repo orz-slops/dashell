@@ -23,26 +23,26 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Build standalone binary from a clean checkout
-        run: nix build .
+        run: ./scripts/nix-build
       - name: Test frontend and browser flows
         env:
           PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: /usr/bin/google-chrome
         run: |
-          nix develop -c pnpm install --frozen-lockfile
-          nix develop -c pnpm test
-          nix develop -c pnpm test:e2e
+          nix develop path:./.nix -c pnpm install --frozen-lockfile
+          nix develop path:./.nix -c pnpm test
+          nix develop path:./.nix -c pnpm test:e2e
       - name: Check Go and workflow files
         run: |
-          nix develop -c actionlint
-          nix develop -c gofmt -w main.go main_test.go
+          nix develop path:./.nix -c actionlint
+          nix develop path:./.nix -c gofmt -w main.go main_test.go
           git diff --exit-code -- main.go main_test.go
-          nix develop -c go vet ./...
-          nix develop -c go test ./...
-          nix develop -c go build ./...
+          nix develop path:./.nix -c go vet ./...
+          nix develop path:./.nix -c go test ./...
+          nix develop path:./.nix -c go build ./...
       - name: Build local image and verify the data mount
         shell: bash
         run: |
-          nix develop -c ko build --local --base-import-paths --platform=linux/amd64 --tags=ci .
+          nix develop path:./.nix -c ko build --local --base-import-paths --platform=linux/amd64 --tags=ci .
           data=$(mktemp -d)
           container=$(docker run --detach --rm --read-only \
             --user "$(id -u):$(id -g)" --volume "$data:/data" \
@@ -70,20 +70,20 @@ jobs:
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Prepare files for go:embed
         run: |
-          nix build .#frontend
+          ./scripts/nix-build frontend
           cp -r result/. dist/
       - name: Publish multi-platform image to GHCR
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          printf '%s' "$GH_TOKEN" | nix develop -c ko login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf '%s' "$GH_TOKEN" | nix develop path:./.nix -c ko login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           unset GH_TOKEN
           export KO_DOCKER_REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
           tag=latest
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             tag="$GITHUB_REF_NAME"
           fi
-          nix develop -c ko build --bare --tags="$tag,sha-${GITHUB_SHA:0:12}" \
+          nix develop path:./.nix -c ko build --bare --tags="$tag,sha-${GITHUB_SHA:0:12}" \
             --image-label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --image-label "org.opencontainers.image.revision=$GITHUB_SHA" .
