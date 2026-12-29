@@ -72,15 +72,33 @@ test("the panorama fades at the search field and frosted controls have opaque fa
   }
 });
 
-test("panorama, compact groups, search shortcuts and favorite links", async ({ page, isMobile }) => {
+test("the panorama keeps its proportions from mobile to ultrawide", async ({ page, isMobile }) => {
+  await expectScene(page, "night", "light");
+  await page.evaluate(() => document.fonts.ready);
+  const image = page.locator(".scenery");
+  const ratio = await image.evaluate((img) => img.naturalWidth / img.naturalHeight);
+  const date = page.locator(".date");
+  const singleLineHeight = (await date.boundingBox()).height;
+  for (const width of isMobile ? [320, 390, 680] : [681, 1280, 1920, 3440, 5120]) {
+    await page.setViewportSize({ width, height: 1440 });
+    const frame = await page.locator(".panorama").boundingBox();
+    const scene = await image.boundingBox();
+    expect(scene.width / scene.height).toBeCloseTo(ratio, 2);
+    expect(Math.round(scene.x)).toBeLessThanOrEqual(0);
+    expect(Math.round(scene.x + scene.width)).toBeGreaterThanOrEqual(width);
+    expect(scene.height).toBeGreaterThanOrEqual(frame.height);
+    expect(scene.y + scene.height / 2).toBeCloseTo(frame.y + frame.height / 2, 1);
+    expect((await date.boundingBox()).height).toBe(singleLineHeight);
+    const field = await page.locator(".search").boundingBox();
+    expect(frame.y + frame.height).toBeCloseTo(field.y + field.height, 1);
+  }
+});
+
+test("compact groups, search shortcuts and favorite links", async ({ page, isMobile }) => {
   const cards = page.getByRole("article");
   await expect(cards).toHaveCount(13);
   await expect(page.locator(".board")).toHaveCount(4);
-  await expectScene(page, "night", "light");
   const viewport = page.viewportSize();
-  const scene = await page.locator(".scenery").boundingBox();
-  expect(scene.x).toBeLessThanOrEqual(0);
-  expect(scene.x + scene.width).toBeGreaterThanOrEqual(viewport.width);
   const clock = await page.locator(".clock").boundingBox();
   const field = await page.locator(".search").boundingBox();
   expect(clock.x + clock.width / 2).toBeCloseTo(field.x + field.width / 2, 1);

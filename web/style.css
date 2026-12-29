@@ -62,10 +62,14 @@ button:enabled { cursor: pointer; }
 .hero {
   --above-clock: clamp(30px, 12.5vw - 139px, 58px);
   --below-search: calc(var(--above-clock) + 14px);
-  --focus-x: 36.5vw;
+  /* Keep the 500px search field inside the 1240px content column. */
+  --focus-x: max(36.5vw, 50vw - 370px);
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* Give the skyline room on ultrawide displays, keeping the search at the fade. */
+  min-height: min(10vw, 35vh);
+  justify-content: flex-end;
   padding: var(--above-clock) 0 var(--below-search);
   color: light-dark(color-mix(in srgb, var(--orz-primary) 17%, var(--orz-foreground)), #fcfbff);
 }
@@ -81,13 +85,13 @@ button:enabled { cursor: pointer; }
 }
 .scenery {
   position: absolute;
-  top: 0;
+  top: 50%;
   left: 71%;
-  transform: translateX(-71%);
-  width: auto;
+  transform: translate(-71%, -50%);
+  /* Let the intrinsic aspect ratio determine which axis overflows the frame. */
   min-width: 100%;
+  min-height: 100%;
   max-width: none;
-  height: 100%;
   image-rendering: pixelated;
 }
 /* Local contrast behind the toolbar and clock leaves the landmark unobscured. */
@@ -97,12 +101,12 @@ button:enabled { cursor: pointer; }
   inset: 0;
   background:
     linear-gradient(#fff5, transparent 38%),
-    radial-gradient(ellipse 319px 126px at var(--focus-x) clamp(176px, 13.5vw, 206px), #fffb, #fff9 59%, transparent);
+    radial-gradient(ellipse 319px 126px at var(--focus-x) calc(100% - 120px), #fffb, #fff9 59%, transparent);
 }
 .dark .panorama::after {
   background:
     linear-gradient(#08061eb0, #08071e93 19%, transparent 36%),
-    radial-gradient(ellipse 330px 133px at var(--focus-x) clamp(166px, 13.3vw, 213px), #0a071bd6, #0a071ba9 57%, transparent);
+    radial-gradient(ellipse 330px 133px at var(--focus-x) calc(100% - 120px), #0a071bd6, #0a071ba9 57%, transparent);
 }
 .clock { position: relative; isolation: isolate; width: clamp(235px, 23vw, 320px); }
 .clock::before {
@@ -391,7 +395,7 @@ html:has(.dock) { scroll-padding-bottom: var(--dock-space); }
 @media (min-width: 681px) and (max-width: 1180px) {
   .hero { --focus-x: 34.5vw; }
   .search { width: 42vw; }
-  .scenery { left: 73%; max-width: 195vw; }
+  .scenery { left: 73%; }
   .panorama::after {
     background: linear-gradient(#fffa, transparent 42%),
       radial-gradient(ellipse 230px 116px at var(--focus-x) 172px, #fffd, #fff8 60%, transparent);
@@ -420,7 +424,7 @@ html:has(.dock) { scroll-padding-bottom: var(--dock-space); }
   .panorama {
     mask-image: linear-gradient(black calc(100% - 48px), #000c calc(100% - 32px), #0002 calc(100% - 8px), transparent);
   }
-  .scenery { width: max(620px, 100%); left: 50%; transform: translateX(-50%); }
+  .scenery { left: 50%; transform: translate(-50%, -50%); }
   .panorama::after {
     background: linear-gradient(#fff6, transparent 42%),
       radial-gradient(ellipse 154px 38px at 50% 132px, #fff8, #fff6 53%, transparent),
@@ -455,7 +459,6 @@ html:has(.dock) { scroll-padding-bottom: var(--dock-space); }
   [data-scene="orbit"] .scenery { left: calc(50% - 23px); }
 }
 @media (max-width: 360px) {
-  .scenery { width: 560px; }
   [data-scene="summit"] .scenery { left: calc(50% - 32px); }
 }
 @media (max-width: 370px) {
